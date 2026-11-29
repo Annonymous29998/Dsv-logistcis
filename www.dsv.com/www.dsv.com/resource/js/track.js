@@ -763,6 +763,7 @@
     var receiverName = data.receiver || data.receiverName || "";
     var senderPlace = data.senderAddress || addressLine(data.fromLocation);
     var receiverPlace = data.receiverAddress || addressLine(data.toLocation);
+    var packageType = String(data.packageContent || data.packageType || "").trim();
     var timeline = (data.timeline || []).filter(function (event) {
       var title = String((event && event.title) || "").toUpperCase();
       // Never show hold-release notes on public tracking.
@@ -863,6 +864,7 @@
           '<h2 class="mydsv-section-title">Transport</h2>' +
           '<div class="mydsv-fields">' +
             field("House Bill number", houseBill) +
+            field("Package type", packageType || "—") +
             field("Drop Off", "Pick-up by DSV") +
             field("Handover", "Delivery by DSV") +
             field("Origin", origin) +
@@ -923,6 +925,7 @@
         status: shipment.status,
         deliveryStatus: shipment.deliveryStatus,
         statusNearPlace: shipment.statusNearPlace,
+        packageContent: shipment.packageContent || "",
         timeline: shipment.timeline || [],
         estimatedDelivery: shipment.estimatedDelivery,
         etaAt: shipment.etaAt,
