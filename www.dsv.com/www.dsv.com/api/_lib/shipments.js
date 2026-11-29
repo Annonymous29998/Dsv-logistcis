@@ -271,6 +271,21 @@ function shiftPlanAfterHold(item, pauseMs) {
   });
 }
 
+function timelineFingerprint(events) {
+  // Compare event fields only — never JSON.stringify raw objects.
+  // Postgres jsonb reorders keys, so stringify always "differs" and caused
+  // a getShipment → UPDATE → realtime → refetch write loop.
+  return (events || [])
+    .map(function (ev) {
+      return [
+        String((ev && ev.title) || ""),
+        String((ev && ev.location) || ""),
+        String((ev && ev.date) || "")
+      ].join("\u0001");
+    })
+    .join("\u0002");
+}
+
 function progressShipment(item) {
   const current = String(item.status || "").toLowerCase();
   if (current === "on-hold" || current === "cancelled" || current === "delivered") return false;
@@ -318,7 +333,7 @@ function progressShipment(item) {
   const newRank = rank[status] || 0;
 
   let changed = false;
-  if (JSON.stringify(item.timeline || []) !== JSON.stringify(merged)) {
+  if (timelineFingerprint(item.timeline) !== timelineFingerprint(merged)) {
     item.timeline = merged;
     changed = true;
   }

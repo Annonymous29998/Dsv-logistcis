@@ -890,22 +890,49 @@
     );
   }
 
-  function bindTabs(root) {
+  function activateTab(root, name) {
+    if (!root || !name) return;
+    root.setAttribute("data-active-tab", name);
     var tabs = root.querySelectorAll("[data-mydsv-tab]");
     var panels = root.querySelectorAll("[data-mydsv-panel]");
+    tabs.forEach(function (t) {
+      var on = t.getAttribute("data-mydsv-tab") === name;
+      t.classList.toggle("is-active", on);
+      t.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    panels.forEach(function (panel) {
+      panel.hidden = panel.getAttribute("data-mydsv-panel") !== name;
+    });
+  }
+
+  function bindTabs(root) {
+    var tabs = root.querySelectorAll("[data-mydsv-tab]");
     tabs.forEach(function (tab) {
       tab.addEventListener("click", function () {
-        var name = tab.getAttribute("data-mydsv-tab");
-        tabs.forEach(function (t) {
-          var on = t === tab;
-          t.classList.toggle("is-active", on);
-          t.setAttribute("aria-selected", on ? "true" : "false");
-        });
-        panels.forEach(function (panel) {
-          panel.hidden = panel.getAttribute("data-mydsv-panel") !== name;
-        });
+        activateTab(root, tab.getAttribute("data-mydsv-tab"));
       });
     });
+    activateTab(root, root.getAttribute("data-active-tab") || "summary");
+  }
+
+  function shipmentPaintKey(shipment) {
+    if (!shipment) return "";
+    try {
+      return JSON.stringify({
+        id: shipment.id,
+        status: shipment.status,
+        deliveryStatus: shipment.deliveryStatus,
+        statusNearPlace: shipment.statusNearPlace,
+        timeline: shipment.timeline || [],
+        estimatedDelivery: shipment.estimatedDelivery,
+        etaAt: shipment.etaAt,
+        deliveryNotice: shipment.deliveryNotice || null,
+        hasPackageImage: !!shipment.hasPackageImage,
+        outForDeliveryToday: !!shipment.outForDeliveryToday
+      });
+    } catch (_err) {
+      return String(Date.now());
+    }
   }
 
   function closePackagePreview() {
@@ -1206,8 +1233,16 @@
     setTimeout(function () {
       if (!shipment) {
         root.innerHTML = notFound(raw || id);
+        root._mydsvPaintKey = "";
         return;
       }
+      var nextKey = shipmentPaintKey(shipment);
+      // Live polls can fire often; skip full rebuild when nothing visible changed
+      // so Track & Trace (and other UI state) is not reset.
+      if (flashLive && root._mydsvPaintKey && root._mydsvPaintKey === nextKey) {
+        return;
+      }
+      root._mydsvPaintKey = nextKey;
       root.innerHTML = resultCard(id, shipment);
       bindTabs(root);
       bindShipmentActions(root, shipment, id);

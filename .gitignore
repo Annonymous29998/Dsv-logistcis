@@ -17,3 +17,4 @@ pbg-*.js
 **/__pycache__/
 supabase/.temp/
 *.pyc
+backups/
