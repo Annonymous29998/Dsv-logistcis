@@ -135,6 +135,14 @@ function publicDeliveryNotice(notice) {
   return Object.keys(out).length ? out : null;
 }
 
+function isInternalAdminTimelineEvent(ev) {
+  const title = String((ev && ev.title) || "").toUpperCase().trim();
+  if (!title) return false;
+  if (title === "DETAILS UPDATED" || title.indexOf("DETAILS UPDATED") === 0) return true;
+  const location = String((ev && ev.location) || "").toUpperCase();
+  return location.indexOf("ADMIN DRAWER") !== -1 || location.indexOf("ADMIN EDIT") !== -1;
+}
+
 function publicShipment(item) {
   if (!item) return null;
   const {
@@ -147,6 +155,12 @@ function publicShipment(item) {
   } = item;
   // Keep createdAt/etaAt/holdPausedMs so public map can freeze on hold and resume after.
   // Never inline base64 package photos — they bloat tracking JSON to hundreds of KB.
+  // Strip staff-only timeline notes (e.g. Details Updated / admin drawer edits).
+  publicFields.timeline = (item.timeline || []).filter(function (ev) {
+    const title = String((ev && ev.title) || "").toUpperCase().trim();
+    if (title === "HOLD RELEASED") return false;
+    return !isInternalAdminTimelineEvent(ev);
+  });
   publicFields.hasPackageImage = shipmentHasPackageImage(item);
   publicFields.deliveryNotice = publicDeliveryNotice(item.deliveryNotice);
   publicFields.holdPausedMs = Number(item.holdPausedMs || 0) || 0;

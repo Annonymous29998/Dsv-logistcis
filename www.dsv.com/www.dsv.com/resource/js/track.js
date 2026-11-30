@@ -748,11 +748,25 @@
     return trySource(0);
   }
 
+  function isPublicTimelineEvent(event) {
+    var title = String((event && event.title) || "").toUpperCase().trim();
+    var location = String((event && event.location) || "").toUpperCase();
+    // Never show staff-only notes on public Track & Trace.
+    if (title === "HOLD RELEASED") return false;
+    if (title === "DETAILS UPDATED" || title.indexOf("DETAILS UPDATED") === 0) return false;
+    if (location.indexOf("ADMIN DRAWER") !== -1 || location.indexOf("ADMIN EDIT") !== -1) return false;
+    return true;
+  }
+
   function resultCard(trackingNumber, rawData) {
     var progressed = applyScanTimelineProgress(
       applyOutForDeliveryTodayScan(resolveTrackingDataForDisplay(rawData))
     );
     var data = progressed.data;
+    // Strip admin-edit notes before progress indexing so they never appear as scans.
+    data = Object.assign({}, data, {
+      timeline: (data.timeline || []).filter(isPublicTimelineEvent)
+    });
     var currentIdx = historyStageIndex(data, progressed);
     var packageImg = hasPackagePreview(data);
     var houseBill = data.houseBill || data.houseBillNumber || trackingNumber;
@@ -764,11 +778,7 @@
     var senderPlace = data.senderAddress || addressLine(data.fromLocation);
     var receiverPlace = data.receiverAddress || addressLine(data.toLocation);
     var packageType = String(data.packageContent || data.packageType || "").trim();
-    var timeline = (data.timeline || []).filter(function (event) {
-      var title = String((event && event.title) || "").toUpperCase();
-      // Never show hold-release notes on public tracking.
-      return title !== "HOLD RELEASED";
-    });
+    var timeline = data.timeline || [];
     // FedEx-style: only show history that has already taken place (no future est. hubs).
     var occurred = timeline.filter(function (_event, index) {
       return index <= currentIdx;

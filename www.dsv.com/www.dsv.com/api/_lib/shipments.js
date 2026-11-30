@@ -153,17 +153,35 @@ function appendTimeline(item, title, location) {
   item.timeline = timeline;
 }
 
+function isInternalAdminTimelineEvent(ev) {
+  // Staff-only notes that must never appear on public Track & Trace.
+  const title = String((ev && ev.title) || "").toUpperCase().trim();
+  if (!title) return false;
+  if (title === "DETAILS UPDATED" || title.indexOf("DETAILS UPDATED") === 0) return true;
+  const location = String((ev && ev.location) || "").toUpperCase();
+  return location.indexOf("ADMIN DRAWER") !== -1 || location.indexOf("ADMIN EDIT") !== -1;
+}
+
 function isAdminTimelineEvent(ev) {
   const title = String((ev && ev.title) || "").toUpperCase().trim();
   if (!title) return false;
+  // Details-updated notes are audit-only (adminEvents) — do not keep them in the scan timeline.
+  if (isInternalAdminTimelineEvent(ev)) return false;
   return (
     title === "ON HOLD" ||
     title === "HOLD RELEASED" ||
     title === "CANCELLED" ||
-    title === "DETAILS UPDATED" ||
     title.indexOf("HOLD") === 0 ||
     title.indexOf("CANCEL") === 0
   );
+}
+
+function publicTimeline(events) {
+  return (events || []).filter(function (ev) {
+    const title = String((ev && ev.title) || "").toUpperCase().trim();
+    if (title === "HOLD RELEASED") return false;
+    return !isInternalAdminTimelineEvent(ev);
+  });
 }
 
 function parseTimelineStamp(value) {
@@ -788,7 +806,9 @@ async function updateShipment(id, payload) {
   }
 
   pushAdminEvent(existing, "edit", payload.reason || "Shipment details updated");
-  appendTimeline(existing, "DETAILS UPDATED", payload.reason || "Shipment details updated");
+  // Do not append "DETAILS UPDATED" to the public scan timeline — customers
+  // should never see that staff edited the shipment in the admin drawer.
+  existing.timeline = publicTimeline(existing.timeline);
   const error = await saveShipmentRow(existing.id, existing, "upsert");
   if (error) {
     const err = new Error(error.message || "Could not save shipment changes.");

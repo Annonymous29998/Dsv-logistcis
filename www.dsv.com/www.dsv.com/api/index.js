@@ -66,7 +66,14 @@ function pathParts(req) {
 }
 
 function shipmentListRow(item) {
-  const timeline = item.timeline || [];
+  const timeline = (item.timeline || []).filter(function (ev) {
+    const title = String((ev && ev.title) || "").toUpperCase().trim();
+    if (title === "HOLD RELEASED" || title === "DETAILS UPDATED" || title.indexOf("DETAILS UPDATED") === 0) {
+      return false;
+    }
+    const location = String((ev && ev.location) || "").toUpperCase();
+    return location.indexOf("ADMIN DRAWER") === -1 && location.indexOf("ADMIN EDIT") === -1;
+  });
   const last = timeline[timeline.length - 1] || {};
   let deliveryNotice = item.deliveryNotice;
   if (deliveryNotice && typeof deliveryNotice === "object") {
