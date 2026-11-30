@@ -41,9 +41,18 @@
       ? Math.round((summary.delivered / summary.total) * 100) + "%"
       : "0%";
 
+    // Include Label Created / pending so new bookings appear in the map card
+    // (not only In Transit). Delivered / cancelled stay off this carousel.
     var liveMoves = ctx.shipments.filter(function (r) {
       var s = utils().normalizeStatus(r.status);
-      return s === "in-transit" || s === "out-for-delivery" || s === "on-hold";
+      return (
+        s === "label-created" ||
+        s === "pending" ||
+        s === "in-transit" ||
+        s === "out-for-delivery" ||
+        s === "on-hold" ||
+        s === "exception"
+      );
     });
     if (!liveMoves.length && ctx.shipments[0]) liveMoves = [ctx.shipments[0]];
 
@@ -68,10 +77,10 @@
       return (
         '<div class="live-card" id="dashboard-live-card">' +
           '<div class="live-card__nav">' +
-            '<button type="button" class="live-card__arrow" data-live-prev aria-label="Previous active shipment"' +
+            '<button type="button" class="live-card__arrow" data-live-prev aria-label="Previous shipment"' +
               (total < 2 ? " disabled" : "") + ">‹</button>" +
-            '<span class="live-card__count">' + (index + 1) + " / " + total + " active</span>" +
-            '<button type="button" class="live-card__arrow" data-live-next aria-label="Next active shipment"' +
+            '<span class="live-card__count">' + (index + 1) + " / " + total + " shipments</span>" +
+            '<button type="button" class="live-card__arrow" data-live-next aria-label="Next shipment"' +
               (total < 2 ? " disabled" : "") + ">›</button>" +
           "</div>" +
           '<div class="live-card__id">#' + utils().escapeHtml(String(row.id).slice(-6)) +
@@ -159,7 +168,7 @@
       var pill = root.querySelector(".card--map-hero .pill");
       if (pill) {
         pill.textContent =
-          liveMoves.length + " active move" + (liveMoves.length === 1 ? "" : "s");
+          liveMoves.length + " shipment" + (liveMoves.length === 1 ? "" : "s") + " on map";
       }
       var cardHost = document.getElementById("dashboard-live-card");
       if (cardHost && live) {
@@ -223,7 +232,7 @@
       "</div>" +
       '<article class="card card--map-hero">' +
         '<div class="card__head"><h2>Live shipment map</h2><span class="pill">' +
-          liveMoves.length + " active move" + (liveMoves.length === 1 ? "" : "s") +
+          liveMoves.length + " shipment" + (liveMoves.length === 1 ? "" : "s") + " on map" +
         "</span></div>" +
         '<div class="card__body">' +
           '<div class="map-stage map-stage--hero">' +

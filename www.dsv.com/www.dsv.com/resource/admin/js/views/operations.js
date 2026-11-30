@@ -81,7 +81,14 @@
   function trackingView(root, ctx) {
     var moving = ctx.shipments.filter(function (r) {
       var s = U().normalizeStatus(r.status);
-      return s === "in-transit" || s === "out-for-delivery";
+      return (
+        s === "label-created" ||
+        s === "pending" ||
+        s === "in-transit" ||
+        s === "out-for-delivery" ||
+        s === "on-hold" ||
+        s === "exception"
+      );
     });
     var mapRows = moving.length ? moving : ctx.shipments;
     var tableHtml =
