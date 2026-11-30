@@ -371,8 +371,8 @@
                 '<input id="transit-hours" type="number" min="6" max="720" value="72"></div>' +
               '<div class="field"><label for="start-status">Starting status</label>' +
                 '<select id="start-status">' +
-                  '<option value="pending">Pending / Label created</option>' +
-                  '<option value="in-transit" selected>In Transit</option>' +
+                  '<option value="label-created" selected>Label Created</option>' +
+                  '<option value="in-transit">In Transit</option>' +
                   '<option value="out-for-delivery">Out for Delivery</option>' +
                   '<option value="delivered">Delivered</option>' +
                 "</select></div>" +

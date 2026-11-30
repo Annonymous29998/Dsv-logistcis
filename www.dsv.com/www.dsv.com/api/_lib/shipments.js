@@ -333,8 +333,8 @@ function progressShipment(item) {
   const merged = mergePlannedWithAdminTimeline(visible, item.timeline || []);
 
   const title = String(currentTitle || "").toUpperCase();
-  let status = "pending";
-  let deliveryStatus = "Pending";
+  let status = "label-created";
+  let deliveryStatus = "Label Created";
   if (title === "DELIVERED") {
     status = "delivered";
     deliveryStatus = "Delivered";
@@ -344,6 +344,9 @@ function progressShipment(item) {
   } else if (title === "IN TRANSIT" || title === "PACKAGE RECEIVED BY DSV") {
     status = "in-transit";
     deliveryStatus = "In Transit";
+  } else if (title === "LABEL CREATED" || title === "FROM") {
+    status = "label-created";
+    deliveryStatus = "Label Created";
   }
 
   const rank = { pending: 0, "label-created": 0, "in-transit": 1, "out-for-delivery": 2, delivered: 3, exception: 1 };
@@ -573,7 +576,7 @@ async function createShipment(payload) {
     Number(payload.transitHours || 72)
   );
 
-  const [status, deliveryStatus] = statusMeta(payload.status || "in-transit");
+  const [status, deliveryStatus] = statusMeta(payload.status || "label-created");
   const timeline = timelineForStatus(plan.plannedEvents, status);
 
   const supabase = getSupabase();

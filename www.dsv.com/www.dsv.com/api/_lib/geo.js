@@ -952,7 +952,8 @@ async function buildRoutePlan(fromLabel, toLabel, fromLat, fromLon, toLat, toLon
 function timelineForStatus(plannedEvents, status) {
   // FedEx-style seed: only the latest scan that matches the starting status.
   // Later hubs appear over time via progressShipment — never dump the full plan up front.
-  const s = String(status || "in-transit").toLowerCase();
+  // New shipments default to Label Created, then count up from there.
+  const s = String(status || "label-created").toLowerCase();
   let stopTitle = "LABEL CREATED";
   if (s === "in-transit") stopTitle = "PACKAGE RECEIVED BY DSV";
   else if (s === "out-for-delivery") stopTitle = "OUT FOR DELIVERY";
@@ -974,10 +975,10 @@ function timelineForStatus(plannedEvents, status) {
 }
 
 function statusMeta(status) {
-  const s = String(status || "in-transit").toLowerCase();
+  const s = String(status || "label-created").toLowerCase();
   const map = {
     "label-created": ["label-created", "Label Created"],
-    pending: ["pending", "Pending"],
+    pending: ["label-created", "Label Created"],
     "in-transit": ["in-transit", "In Transit"],
     "out-for-delivery": ["out-for-delivery", "Out For Delivery"],
     delivered: ["delivered", "Delivered"],
@@ -985,7 +986,7 @@ function statusMeta(status) {
     cancelled: ["cancelled", "Cancelled"],
     exception: ["exception", "Delayed / Exception"]
   };
-  return map[s] || map["in-transit"];
+  return map[s] || map["label-created"];
 }
 
 module.exports = {

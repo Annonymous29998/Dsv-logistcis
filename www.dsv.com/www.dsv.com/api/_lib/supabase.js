@@ -66,7 +66,7 @@ function rowToShipment(row) {
 function shipmentToRow(id, item) {
   return {
     id,
-    status: item.status || "in-transit",
+    status: item.status || "label-created",
     delivery_status: item.deliveryStatus || null,
     previous_status: item.previousStatus || null,
     status_reason: item.statusReason || null,
