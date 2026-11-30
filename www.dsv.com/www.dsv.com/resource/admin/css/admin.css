@@ -1735,6 +1735,21 @@ body.create-modal-open { overflow: hidden; }
 }
 .route-preview h3 { margin: 0 0 .45rem; font-size: 1rem; }
 .route-preview__meta { margin: 0 0 .8rem; color: var(--muted); font-size: .86rem; }
+.create-modal__panel--route {
+  width: min(920px, calc(100vw - 1.5rem));
+  max-height: min(92vh, 920px);
+}
+.map-stage--route-preview {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #e8eef5;
+}
+.map-canvas--route-preview {
+  height: min(42vh, 380px);
+  min-height: 260px;
+  width: 100%;
+}
 .address-field { grid-column: span 2; }
 
 @media (max-width: 720px) {

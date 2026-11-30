@@ -121,6 +121,7 @@
     if (status !== "cancelled") {
       html += '<button type="button" class="btn" data-shipment-action="edit">Edit details</button>';
     }
+    html += '<button type="button" class="btn" data-shipment-action="preview-route">Preview route</button>';
     if (status === "on-hold") {
       html += '<button type="button" class="btn" data-shipment-action="release-hold">Release hold</button>';
     } else if (status !== "cancelled" && status !== "delivered") {
@@ -412,6 +413,124 @@
     });
   }
 
+  function closeAdminRoutePreview() {
+    var existing = document.getElementById("admin-route-preview-modal");
+    if (existing) {
+      if (window.AdminMap && existing._mapId) {
+        try { window.AdminMap.destroy(existing._mapId); } catch (e) {}
+      }
+      existing.remove();
+    }
+    document.body.classList.remove("create-modal-open");
+  }
+
+  function openAdminRoutePreview(row) {
+    if (!row || !row.id) return;
+    closeAdminRoutePreview();
+    closeAdminPackagePreview();
+
+    var modal = document.createElement("div");
+    modal.id = "admin-route-preview-modal";
+    modal.className = "create-modal";
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.setAttribute("aria-label", "Preview route");
+    var mapId = "admin-route-preview-map";
+    modal._mapId = mapId;
+    modal.innerHTML =
+      '<div class="create-modal__backdrop" data-route-preview-close="1"></div>' +
+      '<div class="create-modal__panel create-modal__panel--route">' +
+        '<header class="create-modal__head">' +
+          "<div>" +
+            "<h2>Preview route</h2>" +
+            "<p>Customer view for <strong class=\"mono\">" + AdminUtils.escapeHtml(row.id) + "</strong>.</p>" +
+          "</div>" +
+          '<button type="button" class="create-modal__close" data-route-preview-close="1" aria-label="Close">&times;</button>' +
+        "</header>" +
+        '<div class="create-modal__body">' +
+          '<div class="map-stage map-stage--route-preview">' +
+            '<div class="map-canvas map-canvas--route-preview" id="' + mapId + '" aria-label="Shipment route map"></div>' +
+          "</div>" +
+          '<div class="route-preview" id="admin-route-preview-details">' +
+            '<p class="route-preview__meta">Loading route details…</p>' +
+          "</div>" +
+        "</div>" +
+        '<footer class="create-modal__foot">' +
+          '<button type="button" class="btn btn-primary" data-route-preview-close="1">Close</button>' +
+        "</footer>" +
+      "</div>";
+    document.body.appendChild(modal);
+    document.body.classList.add("create-modal-open");
+
+    function onClose(event) {
+      if (event.target.closest("[data-route-preview-close]")) {
+        event.preventDefault();
+        closeAdminRoutePreview();
+      }
+    }
+    modal.addEventListener("click", onClose);
+
+    if (window.AdminMap) {
+      window.AdminMap.mount(document.getElementById(mapId), [row], {
+        focusId: row.id,
+        maxZoom: 11
+      });
+    }
+
+    var details = document.getElementById("admin-route-preview-details");
+    function renderDetails(preview) {
+      if (!details) return;
+      var events = (preview && preview.plannedEvents) || row.timeline || [];
+      var distance =
+        preview && preview.distanceKm != null
+          ? preview.distanceKm
+          : row.routeDistanceM != null
+            ? Math.round((Number(row.routeDistanceM) / 1000) * 10) / 10
+            : null;
+      var eta = (preview && preview.estimatedDelivery) || row.estimatedDelivery || "—";
+      details.innerHTML =
+        "<h3>Route travel history</h3>" +
+        '<p class="route-preview__meta">' +
+          (distance != null ? "<strong>" + AdminUtils.escapeHtml(String(distance)) + " km</strong> · " : "") +
+          "ETA " + AdminUtils.escapeHtml(eta) +
+        "</p>" +
+        '<ol class="timeline">' +
+          events.map(function (ev) {
+            return (
+              "<li><strong>" + AdminUtils.escapeHtml(ev.title || "") + "</strong><span>" +
+              AdminUtils.escapeHtml(ev.location || "") + "</span><time>" +
+              AdminUtils.escapeHtml(ev.date || "") + "</time></li>"
+            );
+          }).join("") +
+        "</ol>";
+    }
+
+    renderDetails(null);
+    var transitHours = 72;
+    if (row.createdAt && row.etaAt) {
+      var spanMs = Date.parse(row.etaAt) - Date.parse(row.createdAt);
+      if (Number.isFinite(spanMs) && spanMs > 0) {
+        transitHours = Math.max(6, Math.round(spanMs / 3600000));
+      }
+    }
+    AdminAPI.previewRoute({
+      fromLocation: row.fromLocation,
+      toLocation: row.toLocation,
+      fromLat: row.fromLat,
+      fromLon: row.fromLon,
+      toLat: row.toLat,
+      toLon: row.toLon,
+      transitHours: transitHours
+    })
+      .then(function (data) {
+        renderDetails((data && data.preview) || {});
+      })
+      .catch(function () {
+        // Keep timeline/ETA from the saved shipment if preview API fails.
+        renderDetails(null);
+      });
+  }
+
   function askReason(options) {
     options = options || {};
     return new Promise(function (resolve) {
@@ -505,6 +624,11 @@
         var row = state.shipments.find(function (item) { return item.id === id; });
         if (!row) return;
         openEditShipmentModal(row);
+        return;
+      } else if (action === "preview-route") {
+        var previewRow = state.shipments.find(function (item) { return item.id === id; });
+        if (!previewRow) return;
+        openAdminRoutePreview(previewRow);
         return;
       } else if (action === "hold") {
         reason = await askReason({
