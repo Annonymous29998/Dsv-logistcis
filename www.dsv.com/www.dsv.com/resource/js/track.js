@@ -882,9 +882,11 @@
           "</div>" +
         "</section>" +
         '<section class="mydsv-card">' +
-          '<h2 class="mydsv-section-title">Sender / Receiver</h2>' +
+          '<h2 class="mydsv-section-title">' +
+            (senderName ? "Sender / Receiver" : "Receiver") +
+          "</h2>" +
           '<div class="mydsv-fields">' +
-            partyField("Sender", senderName, senderPlace) +
+            (senderName ? partyField("Sender", senderName, senderPlace) : "") +
             partyField("Receiver", receiverName, receiverPlace) +
           "</div>" +
         "</section>" +
