@@ -287,6 +287,20 @@
     return t || "UPDATE";
   }
 
+  // FedEx-style: show the expected delivery date/time right under the status.
+  function estimatedDeliveryHtml(data) {
+    var status = String(data.status || "").toLowerCase();
+    var eta = String(data.estimatedDelivery || "").trim();
+    // Hide when delivered (progress shows it), cancelled, on hold, or no ETA yet.
+    if (status === "cancelled" || status === "on-hold" || status === "delivered" || !eta) return "";
+    return (
+      '<div class="mydsv-eta" role="status">' +
+        '<p class="mydsv-eta__label">Estimated delivery</p>' +
+        '<p class="mydsv-eta__value">' + escapeHtml(eta) + "</p>" +
+      "</div>"
+    );
+  }
+
   function statusAlertHtml(data) {
     var status = String(data.status || "").toLowerCase();
     var delivery = String(data.deliveryStatus || "").trim();
@@ -860,6 +874,7 @@
           "</div>" +
         "</div>" +
         statusAlertHtml(data) +
+        estimatedDeliveryHtml(data) +
         '<div class="mydsv-progress-wrap">' +
           "<h2>Shipment Progress</h2>" +
           '<ol class="mydsv-progress">' + progressItems + "</ol>" +
