@@ -233,25 +233,49 @@
     }
   }
 
+  function viewerTimeZoneLabel(d) {
+    try {
+      var parts = new Intl.DateTimeFormat("en-US", { timeZoneName: "short" }).formatToParts(d);
+      for (var i = 0; i < parts.length; i++) {
+        if (parts[i].type === "timeZoneName") return parts[i].value;
+      }
+    } catch (e) {}
+    return "";
+  }
+
   function formatDsvDate(dateStr) {
     var m = String(dateStr || "")
       .trim()
       .match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})\s*(AM|PM))?$/i);
     if (!m) return String(dateStr || "");
     var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    var month = months[Number(m[1]) - 1] || m[1];
+    var monthIdx = Number(m[1]) - 1;
+    var month = months[monthIdx] || m[1];
     var day = String(Number(m[2])).padStart(2, "0");
     var year = m[3];
     if (!m[4]) return day + "-" + month + "-" + year;
+
+    // Stored scan times come from the server clock (UTC). Read them as UTC,
+    // then show them in the viewer's own browser time zone.
     var hour = Number(m[4]);
-    var minute = m[5];
     var ap = String(m[6]).toUpperCase();
     if (ap === "AM") {
       if (hour === 12) hour = 0;
     } else if (hour !== 12) {
       hour += 12;
     }
-    return day + "-" + month + "-" + year + " " + String(hour).padStart(2, "0") + ":" + minute;
+    var when = new Date(Date.UTC(Number(year), monthIdx, Number(m[2]), hour, Number(m[5]), 0));
+    if (isNaN(when.getTime())) return String(dateStr || "");
+
+    var localDay = String(when.getDate()).padStart(2, "0");
+    var localMonth = months[when.getMonth()];
+    var localHour = String(when.getHours()).padStart(2, "0");
+    var localMin = String(when.getMinutes()).padStart(2, "0");
+    var zone = viewerTimeZoneLabel(when);
+    return (
+      localDay + "-" + localMonth + "-" + when.getFullYear() + " " +
+      localHour + ":" + localMin + (zone ? " " + zone : "")
+    );
   }
 
   function locationMatchToken(loc) {
