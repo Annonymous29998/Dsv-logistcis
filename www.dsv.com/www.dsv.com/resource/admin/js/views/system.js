@@ -603,15 +603,28 @@
       var seen = Number(c.lastSeenAt || 0);
       return !!(seen && Date.now() - seen < 45000);
     }
-    chats = chats.slice().sort(function (a, b) {
-      return (isOnline(b) ? 1 : 0) - (isOnline(a) ? 1 : 0) ||
-        String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
-    });
+    function isInboxWorthy(c) {
+      if (!c) return false;
+      if ((Number(c.unread) || 0) > 0) return true;
+      if (c.messages && c.messages.length) return true;
+      if (isOnline(c)) return true;
+      return false;
+    }
+    chats = chats
+      .filter(isInboxWorthy)
+      .slice()
+      .sort(function (a, b) {
+        return (
+          Number(b.updatedAt || 0) - Number(a.updatedAt || 0) ||
+          (Number(b.unread) || 0) - (Number(a.unread) || 0) ||
+          (isOnline(b) ? 1 : 0) - (isOnline(a) ? 1 : 0)
+        );
+      });
 
     var openCount = chats.filter(function (c) { return c.status !== "ended"; }).length;
     var onlineCount = chats.filter(isOnline).length;
     root.innerHTML =
-      '<div class="welcome"><div><h1>Help & Support</h1><p>Website visitors appear here automatically. You can open a chat and message them first — they will see a red unread badge on the chat button.</p></div>' +
+      '<div class="welcome"><div><h1>Help & Support</h1><p>Visitors appear here after they open the support chat. Newest chats stay at the top.</p></div>' +
         (chats.length
           ? '<button type="button" class="btn" id="btn-clear-all-chats">Clear all</button>'
           : "") +
@@ -644,7 +657,7 @@
               (when ? '<span class="thread__meta">' + U().escapeHtml(when) + "</span>" : "") +
               "</button>";
           }).join("") +
-          (chats.length ? "" : '<p class="empty" style="padding:1rem">No website visitors yet. When someone opens the homepage they appear here.</p>') +
+          (chats.length ? "" : '<p class="empty" style="padding:1rem">No customer chats yet. Visitors appear here after they open the support chat.</p>') +
         "</div></article>";
 
     var clearBtn = document.getElementById("btn-clear-all-chats");

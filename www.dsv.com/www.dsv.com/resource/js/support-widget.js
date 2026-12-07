@@ -494,8 +494,10 @@
 
   function openChat() {
     unlockNotifyAudio();
-    detectVisitorGeo();
-    refreshFromServer(true);
+    // Register only when the visitor opens chat — not on every page hit.
+    registerPresence(false).then(function () {
+      refreshFromServer(true);
+    });
     if (typeof dialog.showModal === "function") {
       if (!dialog.open) dialog.showModal();
     } else {
@@ -688,10 +690,22 @@
     updateUnreadBadge(0);
     updateVisitorSubtitle(null);
     setEndedUi(false);
-    // Always register so admin can see website visitors and message first.
-    registerPresence(false).then(function () {
-      refreshFromServer(true);
-    });
+    // Returning visitors only: restore an existing chat for unread badges.
+    // Do NOT create a new "Website Visitor" row on every silent page view —
+    // that flooded the admin inbox with empty waiting chats.
+    var id = null;
+    try { id = localStorage.getItem(SESSION_KEY); } catch (e) {}
+    if (!id) return;
+    apiGet(id)
+      .then(function (chat) {
+        if (!chat) {
+          try { localStorage.removeItem(SESSION_KEY); } catch (e2) {}
+          return;
+        }
+        applyThread(chat, false);
+        pulsePresence();
+      })
+      .catch(function () {});
   })();
 
   window.setInterval(function () {

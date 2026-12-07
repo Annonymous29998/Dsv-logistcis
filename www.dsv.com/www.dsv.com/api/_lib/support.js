@@ -123,7 +123,36 @@ async function listChats() {
     .select("*")
     .order("updated_at", { ascending: false });
   if (error) throw error;
-  return (data || []).map(rowToChat).filter(Boolean);
+  const chats = (data || []).map(rowToChat).filter(Boolean);
+
+  // Drop silent page-hit ghosts (no messages, offline, idle) so old visit spam
+  // does not keep filling the admin inbox. Best-effort; never block the list.
+  const cutoff = Date.now() - 2 * 60 * 60 * 1000;
+  const ghostIds = chats
+    .filter(function (c) {
+      if (!c || (c.messages && c.messages.length)) return false;
+      if ((Number(c.unread) || 0) > 0) return false;
+      const seen = Number(c.lastSeenAt || c.updatedAt || 0);
+      if (seen && Date.now() - seen < 45000) return false;
+      return Number(c.updatedAt || 0) < cutoff;
+    })
+    .map(function (c) {
+      return c.id;
+    })
+    .filter(Boolean);
+
+  if (ghostIds.length) {
+    supabase
+      .from("support_chats")
+      .delete()
+      .in("id", ghostIds.slice(0, 200))
+      .then(function () {})
+      .catch(function () {});
+  }
+
+  return chats.filter(function (c) {
+    return ghostIds.indexOf(c.id) === -1;
+  });
 }
 
 async function getChat(id) {

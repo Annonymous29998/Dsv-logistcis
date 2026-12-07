@@ -1066,16 +1066,29 @@
     return !!(seen && Date.now() - seen < 45000);
   }
 
+  function chatIsInboxWorthy(c) {
+    if (!c) return false;
+    if ((Number(c.unread) || 0) > 0) return true;
+    if (c.messages && c.messages.length) return true;
+    if (chatIsOnline(c)) return true;
+    // Hide silent page-hit ghosts with no messages.
+    return false;
+  }
+
   function chatInboxListHtml() {
-    var chats = loadSupportChats().slice().sort(function (a, b) {
-      var aOnline = chatIsOnline(a) ? 1 : 0;
-      var bOnline = chatIsOnline(b) ? 1 : 0;
-      return bOnline - aOnline ||
-        (Number(b.unread) || 0) - (Number(a.unread) || 0) ||
-        Number(b.updatedAt || 0) - Number(a.updatedAt || 0);
-    });
+    // Newest activity first — same order as Help & Support.
+    var chats = loadSupportChats()
+      .filter(chatIsInboxWorthy)
+      .slice()
+      .sort(function (a, b) {
+        return (
+          Number(b.updatedAt || 0) - Number(a.updatedAt || 0) ||
+          (Number(b.unread) || 0) - (Number(a.unread) || 0) ||
+          (chatIsOnline(b) ? 1 : 0) - (chatIsOnline(a) ? 1 : 0)
+        );
+      });
     if (!chats.length) {
-      return '<p class="admin-chat-inbox__empty">No website visitors yet. Open the homepage chat widget page and visitors will appear here.</p>';
+      return '<p class="admin-chat-inbox__empty">No customer chats yet. Visitors appear here after they open the support chat.</p>';
     }
     return chats.map(function (c) {
       var last = c.messages && c.messages.length ? c.messages[c.messages.length - 1] : null;
@@ -1114,7 +1127,9 @@
     list.innerHTML = chatInboxListHtml();
     if (sub) {
       var total = chatUnreadTotal();
-      var openCount = loadSupportChats().filter(function (c) { return c.status !== "ended"; }).length;
+      var openCount = loadSupportChats().filter(function (c) {
+        return c.status !== "ended" && chatIsInboxWorthy(c);
+      }).length;
       sub.textContent = total
         ? (total + " unread · " + openCount + " open")
         : (openCount + " open conversation" + (openCount === 1 ? "" : "s"));
