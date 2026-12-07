@@ -46,6 +46,7 @@ const {
   normalizeChat
 } = require("./_lib/support");
 const { notifyChatWidgetStarted } = require("./_lib/telegram");
+const { isBotRequest } = require("./_lib/bots");
 
 function pathParts(req) {
   // vercel.json rewrites /api/:path* -> /api?path=:path* because nested
@@ -206,6 +207,9 @@ function countryNameFromCode(code) {
 
 async function handleClientInfo(req, res) {
   if (req.method !== "GET") return sendJson(res, 405, { ok: false, error: "Method not allowed" });
+  if (isBotRequest(req)) {
+    return sendJson(res, 403, { ok: false, error: "Bots are not allowed.", bot: true });
+  }
   const ip = clientIp(req);
   const city = decodeHeader(headerValue(req, "x-vercel-ip-city"));
   const region = decodeHeader(headerValue(req, "x-vercel-ip-country-region"));
@@ -471,6 +475,9 @@ async function handleTrackingPackageImage(req, res, id) {
 
 async function handlePublicSupport(req, res, id) {
   if (!id) return sendJson(res, 400, { ok: false, error: "Missing chat id" });
+  if (isBotRequest(req)) {
+    return sendJson(res, 403, { ok: false, error: "Bots are not allowed.", bot: true });
+  }
   if (req.method === "GET") {
     const chat = await getChat(id);
     return sendJson(res, 200, { ok: true, chat: chat || normalizeChat(emptyChat(id)) });

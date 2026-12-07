@@ -4,6 +4,19 @@
   var dialog = document.getElementById("dialog-id-stage-chatbot");
   if (!dialog) return;
 
+  // Skip chat widget entirely for crawlers / headless bots.
+  var ua = String((navigator && navigator.userAgent) || "");
+  if (
+    !ua ||
+    /bot|crawler|spider|slurp|bingpreview|facebookexternalhit|embedly|pinterest|redditbot|slackbot|whatsapp|telegrambot|applebot|duckduckbot|baiduspider|yandex|semrush|ahrefs|mj12bot|dotbot|petalbot|bytespider|gptbot|chatgpt|claudebot|anthropic|ccbot|cohere|meta-externalagent|google-extended|amazonbot|headlesschrome|phantomjs|selenium|puppeteer|playwright/i.test(
+      ua
+    )
+  ) {
+    var fabHide = document.querySelector(".dsv-support-fab");
+    if (fabHide) fabHide.style.display = "none";
+    return;
+  }
+
   var shell = dialog.querySelector(".dsv-support-chat");
   var messages = document.getElementById("dsv-chat-messages");
   var statusNote = document.getElementById("dsv-chat-status");
