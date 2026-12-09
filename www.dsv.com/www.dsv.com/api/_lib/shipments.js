@@ -13,7 +13,10 @@ const {
   timelineForStatus,
   statusMeta,
   formatStamp,
-  formatEta
+  formatEta,
+  isCustomsHoldReason,
+  parseUsStateFromText,
+  parseCityHintFromLocation
 } = require("./geo");
 
 // Optional column — if SQL migration was not run, strip it and keep image in delivery_notice.
@@ -94,6 +97,7 @@ async function patchShipmentStatus(id, item, options) {
     out_for_delivery_today: full.out_for_delivery_today,
     status_near_place: full.status_near_place,
     timeline: full.timeline,
+    route_stops: full.route_stops,
     planned_events: full.planned_events,
     admin_events: full.admin_events,
     delivery_notice: deliveryNotice,
@@ -821,6 +825,139 @@ async function updateShipment(id, payload) {
   return { id: existing.id, shipment: adminShipment(existing) };
 }
 
+function currentTransitLocationHints(item) {
+  const hints = [];
+  const push = function (value) {
+    const v = String(value || "").trim();
+    if (!v) return;
+    if (hints.some(function (h) { return h.toLowerCase() === v.toLowerCase(); })) return;
+    hints.push(v);
+  };
+  const timeline = Array.isArray(item && item.timeline) ? item.timeline : [];
+  for (let i = timeline.length - 1; i >= 0; i -= 1) {
+    const title = String((timeline[i] && timeline[i].title) || "").toUpperCase();
+    if (
+      title === "ON HOLD" ||
+      title === "HOLD RELEASED" ||
+      title === "LABEL CREATED" ||
+      title === "CANCELLED" ||
+      title.indexOf("DETAILS UPDATED") === 0
+    ) {
+      continue;
+    }
+    push(timeline[i] && timeline[i].location);
+  }
+  push(item && item.statusNearPlace);
+  const stops = Array.isArray(item && item.routeStops) ? item.routeStops : [];
+  for (let i = stops.length - 1; i >= 0; i -= 1) {
+    const kind = String((stops[i] && stops[i].kind) || "").toLowerCase();
+    if (kind === "destination" || kind === "hold" || kind === "origin") continue;
+    push(stops[i] && stops[i].label);
+    break;
+  }
+  push(item && item.toLocation);
+  push(item && item.fromLocation);
+  return hints;
+}
+
+function upsertHoldRouteStop(item, placement) {
+  if (!item || !placement) return;
+  const stops = Array.isArray(item.routeStops) ? item.routeStops.slice() : [];
+  const filtered = stops.filter(function (stop) {
+    return String((stop && stop.kind) || "").toLowerCase() !== "hold";
+  });
+  const holdStop = {
+    lat: Number(placement.lat),
+    lon: Number(placement.lon),
+    kind: "hold",
+    label: placement.label
+  };
+  let insertAt = filtered.findIndex(function (stop) {
+    return String((stop && stop.kind) || "").toLowerCase() === "destination";
+  });
+  if (insertAt < 0) insertAt = filtered.length;
+  for (let i = filtered.length - 1; i >= 0; i -= 1) {
+    const kind = String((filtered[i] && filtered[i].kind) || "").toLowerCase();
+    if (kind === "destination" || kind === "origin") continue;
+    insertAt = i + 1;
+    break;
+  }
+  filtered.splice(insertAt, 0, holdStop);
+  item.routeStops = filtered;
+}
+
+async function resolveCustomsHoldPlacement(item) {
+  const hints = currentTransitLocationHints(item);
+  let state = null;
+  let city = "";
+  let matchedHint = "";
+  for (let i = 0; i < hints.length; i += 1) {
+    const parsed = parseUsStateFromText(hints[i]);
+    if (!parsed) continue;
+    state = parsed;
+    city = parseCityHintFromLocation(hints[i], parsed);
+    matchedHint = hints[i];
+    break;
+  }
+  if (!state) return null;
+
+  const stops = Array.isArray(item.routeStops) ? item.routeStops : [];
+  let anchor = null;
+  for (let i = stops.length - 1; i >= 0; i -= 1) {
+    const stop = stops[i];
+    const kind = String((stop && stop.kind) || "").toLowerCase();
+    if (kind === "destination" || kind === "hold" || kind === "origin") continue;
+    const stopState = parseUsStateFromText(stop && stop.label);
+    if (stopState && stopState.code === state.code) {
+      anchor = stop;
+      break;
+    }
+    if (!anchor) anchor = stop;
+  }
+
+  const displayLabel = city
+    ? "Customs Clearance Office, " + city + ", " + state.code + ", United States"
+    : "Customs Clearance Office, " + state.name + ", United States";
+  const near = city
+    ? ("CUSTOMS CLEARANCE OFFICE, " + city + ", " + state.name).toUpperCase()
+    : ("CUSTOMS CLEARANCE OFFICE, " + state.name).toUpperCase();
+
+  const query = city
+    ? "Customs Clearance Office, " + city + ", " + state.name + ", United States"
+    : "Customs Clearance Office, " + state.name + ", United States";
+  let geo = null;
+  try {
+    geo = await geocodeAddress(query);
+  } catch (_err) {
+    geo = null;
+  }
+  if (!geo && (city || matchedHint)) {
+    try {
+      geo = await geocodeAddress(
+        (city || matchedHint) + ", " + state.name + ", United States"
+      );
+    } catch (_err2) {
+      geo = null;
+    }
+  }
+
+  const lat = geo && Number.isFinite(Number(geo.lat))
+    ? Number(geo.lat)
+    : Number(anchor && anchor.lat);
+  const lon = geo && Number.isFinite(Number(geo.lon))
+    ? Number(geo.lon)
+    : Number(anchor && anchor.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+
+  return {
+    label: displayLabel,
+    near: near,
+    lat: lat,
+    lon: lon,
+    state: state
+  };
+}
+
 async function holdShipment(id, reason) {
   const why = String(reason || "").trim();
   if (!why) {
@@ -855,13 +992,21 @@ async function holdShipment(id, reason) {
   existing.heldAt = new Date().toISOString();
   existing.outForDeliveryToday = false;
   // Location = where the package sits; reason stays in holdReason (shown as alert).
-  const holdPlace =
+  let holdPlace =
     existing.statusNearPlace ||
     (Array.isArray(existing.timeline) &&
       existing.timeline.length &&
       existing.timeline[existing.timeline.length - 1].location) ||
     existing.toLocation ||
     "—";
+  if (isCustomsHoldReason(why)) {
+    const placement = await resolveCustomsHoldPlacement(existing);
+    if (placement) {
+      holdPlace = placement.label;
+      existing.statusNearPlace = placement.near;
+      upsertHoldRouteStop(existing, placement);
+    }
+  }
   appendTimeline(existing, "ON HOLD", holdPlace);
   pushAdminEvent(existing, "hold", why);
 
@@ -904,6 +1049,12 @@ async function releaseHold(id, note) {
   existing.timeline = (existing.timeline || []).filter(function (ev) {
     return String((ev && ev.title) || "").toUpperCase() !== "HOLD RELEASED";
   });
+  // Drop map-only hold stops so View route resumes without a stale customs pin.
+  if (Array.isArray(existing.routeStops)) {
+    existing.routeStops = existing.routeStops.filter(function (stop) {
+      return String((stop && stop.kind) || "").toLowerCase() !== "hold";
+    });
+  }
   pushAdminEvent(existing, "release-hold", null);
 
   const error = await patchShipmentStatus(existing.id, existing);

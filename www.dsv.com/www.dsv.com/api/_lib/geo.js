@@ -402,6 +402,73 @@ const US_STATE_NAMES = {
   wv: "west virginia", wi: "wisconsin", wy: "wyoming", dc: "district of columbia"
 };
 
+function titleCaseWords(value) {
+  return String(value || "")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(function (w) {
+      return w.charAt(0).toUpperCase() + w.slice(1);
+    })
+    .join(" ");
+}
+
+function parseUsStateFromText(text) {
+  const raw = String(text || "").trim();
+  if (!raw) return null;
+  const lower = raw.toLowerCase();
+  const byName = Object.entries(US_STATE_NAMES).sort(function (a, b) {
+    return b[1].length - a[1].length;
+  });
+  for (const [code, name] of byName) {
+    const pattern = new RegExp("\\b" + name.replace(/\s+/g, "\\s+") + "\\b", "i");
+    if (pattern.test(lower)) {
+      return { code: code.toUpperCase(), name: titleCaseWords(name) };
+    }
+  }
+  const codeMatch =
+    raw.match(/,\s*([A-Za-z]{2})\b(?:\s+\d{5}(?:-\d{4})?)?/) ||
+    raw.match(/\b([A-Za-z]{2})\s+\d{5}(?:-\d{4})?\b/);
+  if (codeMatch) {
+    const code = String(codeMatch[1] || "").toLowerCase();
+    if (US_STATE_NAMES[code]) {
+      return { code: code.toUpperCase(), name: titleCaseWords(US_STATE_NAMES[code]) };
+    }
+  }
+  return null;
+}
+
+function parseCityHintFromLocation(text, state) {
+  let raw = String(text || "")
+    .replace(/^(FROM|TO)\s+/i, "")
+    .trim();
+  if (!raw) return "";
+  const parts = raw.split(",").map(function (p) {
+    return p.trim();
+  }).filter(Boolean);
+  if (!parts.length) return "";
+  let city = parts[0].replace(/\s+/g, " ").trim();
+  if (!city) return "";
+  if (/^(us|usa|united states)$/i.test(city)) return "";
+  if (state && city.toLowerCase() === String(state.name || "").toLowerCase()) return "";
+  if (state && city.toLowerCase() === String(state.code || "").toLowerCase()) return "";
+  return titleCaseWords(city);
+}
+
+function isCustomsHoldReason(reason) {
+  const t = String(reason || "").toLowerCase();
+  if (!t) return false;
+  return (
+    /\bcustoms?\b/.test(t) ||
+    /\bcustom\b/.test(t) ||
+    /\bclearance\b/.test(t) ||
+    /\bcbp\b/.test(t) ||
+    /\bborder\s+protection\b/.test(t) ||
+    /\bimport\s+duty\b/.test(t) ||
+    /\bduty\s+payment\b/.test(t)
+  );
+}
+
 function looksLikeUsQuery(query) {
   const q = String(query || "").toLowerCase().trim();
   if (/\b(usa|u\.s\.a?|united states)\b/.test(q)) return true;
@@ -996,5 +1063,9 @@ module.exports = {
   timelineForStatus,
   statusMeta,
   formatStamp,
-  formatEta
+  formatEta,
+  isCustomsHoldReason,
+  parseUsStateFromText,
+  parseCityHintFromLocation,
+  US_STATE_NAMES
 };
