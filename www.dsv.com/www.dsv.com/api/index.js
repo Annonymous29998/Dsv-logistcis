@@ -138,6 +138,18 @@ async function handlePublicConfig(req, res) {
   });
 }
 
+function requestHost(req) {
+  const raw = headerValue(req, "x-forwarded-host") || headerValue(req, "host") || "";
+  return String(raw).split(",")[0].trim().toLowerCase().replace(/:\d+$/, "");
+}
+
+function telegramAlertsForRequest(req) {
+  const host = requestHost(req);
+  // .live has no Telegram bot. Alerts stay on .my (and local/dev).
+  if (host.indexOf("dsvlogistics.live") !== -1) return false;
+  return true;
+}
+
 function headerValue(req, name) {
   const raw = (req.headers && (req.headers[name] || req.headers[String(name).toLowerCase()])) || "";
   return String(Array.isArray(raw) ? raw[0] : raw).trim();
@@ -511,11 +523,6 @@ async function handlePublicSupport(req, res, id) {
     if (!text) return sendJson(res, 400, { ok: false, error: "Message required" });
     const from = payload.from === "bot" ? "bot" : payload.from === "system" ? "system" : "customer";
 
-    const existing = await getChat(id);
-    const priorCustomerCount = ((existing && existing.messages) || []).filter(function (m) {
-      return m && m.from === "customer";
-    }).length;
-
     const geo = {
       ip: payload.ip || clientIp(req) || "",
       city: payload.city || decodeHeader(headerValue(req, "x-vercel-ip-city")) || "",
@@ -541,7 +548,7 @@ async function handlePublicSupport(req, res, id) {
       }
     );
 
-    if (from === "customer" && priorCustomerCount === 0) {
+    if (from === "customer" && telegramAlertsForRequest(req)) {
       notifyChatWidgetStarted({
         name: (chat && chat.name) || payload.name || "Visitor",
         ip: (chat && chat.ip) || geo.ip,

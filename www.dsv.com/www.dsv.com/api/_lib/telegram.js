@@ -18,7 +18,7 @@ async function sendTelegramDirect(info) {
   const message = String((info && info.message) || "").trim();
 
   const lines = [
-    "💬 Someone used the chat widget",
+    "💬 Customer message",
     "",
     "Name: " + name,
     "IP: " + ip,
@@ -27,7 +27,7 @@ async function sendTelegramDirect(info) {
   if (country) lines.push("Country: " + country);
   if (message) {
     lines.push("");
-    lines.push("First message:");
+    lines.push("Message:");
     lines.push(message.slice(0, 500));
   }
 
