@@ -854,7 +854,15 @@ async function holdShipment(id, reason) {
   existing.statusReason = why;
   existing.heldAt = new Date().toISOString();
   existing.outForDeliveryToday = false;
-  appendTimeline(existing, "ON HOLD", why);
+  // Location = where the package sits; reason stays in holdReason (shown as alert).
+  const holdPlace =
+    existing.statusNearPlace ||
+    (Array.isArray(existing.timeline) &&
+      existing.timeline.length &&
+      existing.timeline[existing.timeline.length - 1].location) ||
+    existing.toLocation ||
+    "—";
+  appendTimeline(existing, "ON HOLD", holdPlace);
   pushAdminEvent(existing, "hold", why);
 
   const error = await patchShipmentStatus(existing.id, existing);

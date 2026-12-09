@@ -1136,21 +1136,65 @@
         .catch(function () {});
 
       var line = L.polyline(pts, { color: "#0056b8", weight: 5, opacity: 0.9 }).addTo(map);
-      L.circleMarker(pts[0], {
-        radius: 7, color: "#002664", weight: 2, fillColor: "#fff", fillOpacity: 1
-      }).addTo(map).bindTooltip("Origin · " + (data.fromLocation || "From"), { direction: "top" });
-      L.circleMarker(pts[pts.length - 1], {
-        radius: 7, color: "#78b820", weight: 2, fillColor: "#fff", fillOpacity: 1
-      }).addTo(map).bindTooltip("Destination · " + (data.toLocation || "To"), { direction: "top" });
+      var stops = Array.isArray(data.routeStops) ? data.routeStops : [];
+      var holdStop = null;
+      stops.forEach(function (stop, idx) {
+        var lat = Number(stop && stop.lat);
+        var lon = Number(stop && stop.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+        var kind = String((stop && stop.kind) || "").toLowerCase();
+        var label = String((stop && stop.label) || "");
+        if (kind === "origin" || idx === 0) {
+          L.circleMarker([lat, lon], {
+            radius: 7, color: "#002664", weight: 2, fillColor: "#fff", fillOpacity: 1
+          }).addTo(map).bindTooltip("Origin · " + (label || data.fromLocation || "From"), { direction: "top" });
+          return;
+        }
+        if (kind === "destination" || idx === stops.length - 1) {
+          L.circleMarker([lat, lon], {
+            radius: 7, color: "#78b820", weight: 2, fillColor: "#fff", fillOpacity: 1
+          }).addTo(map).bindTooltip("Destination · " + (label || data.toLocation || "To"), { direction: "top" });
+          return;
+        }
+        if (kind === "hold") {
+          holdStop = [lat, lon];
+          L.circleMarker([lat, lon], {
+            radius: 8, color: "#b45309", weight: 2, fillColor: "#f59e0b", fillOpacity: 1
+          }).addTo(map).bindPopup(
+            "<strong>On hold</strong><br>" + escapeHtml(label || "Hold location")
+          );
+          return;
+        }
+        L.circleMarker([lat, lon], {
+          radius: 5, color: "#0056b8", weight: 1, fillColor: "#fff", fillOpacity: 1
+        }).addTo(map).bindTooltip(label || "Hub", { direction: "top" });
+      });
+      if (!stops.length) {
+        L.circleMarker(pts[0], {
+          radius: 7, color: "#002664", weight: 2, fillColor: "#fff", fillOpacity: 1
+        }).addTo(map).bindTooltip("Origin · " + (data.fromLocation || "From"), { direction: "top" });
+        L.circleMarker(pts[pts.length - 1], {
+          radius: 7, color: "#78b820", weight: 2, fillColor: "#fff", fillOpacity: 1
+        }).addTo(map).bindTooltip("Destination · " + (data.toLocation || "To"), { direction: "top" });
+      }
 
-      var here = pointAtFraction(pts, progressFraction(data));
+      var statusLower = String(data.status || "").toLowerCase();
+      var here = statusLower.indexOf("hold") !== -1 && holdStop
+        ? holdStop
+        : pointAtFraction(pts, progressFraction(data));
       if (here) {
+        var placeLine = "";
+        if (statusLower.indexOf("hold") !== -1) {
+          placeLine = escapeHtml(data.statusNearPlace || "") ||
+            (holdStop ? "Customs hold" : "");
+        }
         L.circleMarker(here, {
           radius: 9, color: "#fff", weight: 2, fillColor: "#0056b8", fillOpacity: 1
         }).addTo(map).bindPopup(
           "<strong>" + escapeHtml(trackingNumber || data.id || "Shipment") + "</strong><br>" +
-          escapeHtml(data.deliveryStatus || data.status || "") + "<br>" +
-          "<em>Current position</em>"
+          escapeHtml(data.deliveryStatus || data.status || "") +
+          (placeLine ? "<br>" + placeLine : "") +
+          "<br><em>Current position</em>"
         ).openPopup();
       }
 
