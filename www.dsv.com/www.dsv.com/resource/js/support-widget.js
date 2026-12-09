@@ -35,6 +35,7 @@
   var activeThread = null;
   var renderedCount = -1;
   var lastSeenAgentCount = 0;
+  var agentSoundReady = false;
   var notifyAudioCtx = null;
   var visitorGeo = null;
   var conversationEndedLocally = false;
@@ -172,6 +173,18 @@
     return n;
   }
 
+  function agentHasReplied(thread) {
+    if (!thread) return false;
+    return countAgentMessages(thread.messages || []) > 0;
+  }
+
+  function syncSuggestions(thread) {
+    var live = agentHasReplied(thread);
+    if (chips) chips.style.display = live ? "none" : "";
+    var welcome = dialog.querySelector(".dsv-support-chat__welcome");
+    if (welcome) welcome.style.display = live ? "none" : "";
+  }
+
   function isLiveSupportAck(text) {
     return String(text || "").toLowerCase().indexOf("your message was sent to our live support desk") !== -1;
   }
@@ -221,8 +234,9 @@
         gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + start + dur);
         osc.stop(ctx.currentTime + start + dur + 0.02);
       }
-      tone(880, 0, 0.16, 0.05);
-      tone(1175, 0.14, 0.22, 0.04);
+      tone(880, 0, 0.12, 0.18);
+      tone(1175, 0.14, 0.18, 0.16);
+      tone(1480, 0.32, 0.22, 0.12);
     } catch (e) {}
   }
 
@@ -394,12 +408,16 @@
     updateVisitorSubtitle(thread);
     var list = thread.messages || [];
     var agentCount = countAgentMessages(list);
-    if (agentCount > lastSeenAgentCount) {
+    if (!agentSoundReady) {
+      lastSeenAgentCount = agentCount;
+      agentSoundReady = true;
+    } else if (agentCount > lastSeenAgentCount) {
       playNotifySound();
       hideLiveSupportStatus();
       setAgentTyping(false);
     }
     lastSeenAgentCount = agentCount;
+    syncSuggestions(thread);
 
     if (thread.typing) setAgentTyping(true);
     else if (!isBotTyping) setAgentTyping(false);
@@ -492,10 +510,12 @@
     conversationEndedLocally = false;
     endedSoundPlayed = false;
     lastSeenAgentCount = 0;
+    agentSoundReady = false;
     renderedCount = -1;
     activeThread = null;
     setEndedUi(false);
     hideLiveSupportStatus();
+    syncSuggestions(null);
     if (messages) messages.innerHTML = "";
     updateUnreadBadge(0);
     updateVisitorSubtitle(null);
@@ -557,6 +577,8 @@
     }
 
     if (options.autoReply === false) return;
+    // Suggested answers are only for a new chat, before a live agent has replied.
+    if (options.faq && agentHasReplied(activeThread)) return;
 
     if (!options.faq) {
       if (replyTimer) {
@@ -625,6 +647,7 @@
     chips.addEventListener("click", function (event) {
       var chip = event.target.closest("[data-q]");
       if (!chip) return;
+      if (agentHasReplied(activeThread)) return;
       ask(chip.getAttribute("data-q"), { faq: true });
     });
   }

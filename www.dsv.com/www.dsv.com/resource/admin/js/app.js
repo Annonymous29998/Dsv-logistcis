@@ -1009,23 +1009,66 @@
     document.addEventListener("keydown", onKey);
   }
 
+  var adminAudioCtx = null;
+  var lastCustomerStamp = "";
+  var customerSoundReady = false;
+
+  function unlockAdminAudio() {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!adminAudioCtx) adminAudioCtx = new Ctx();
+      if (adminAudioCtx.state === "suspended") adminAudioCtx.resume();
+    } catch (e) {}
+  }
+
   function playAdminNotifySound() {
     try {
       var Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return;
-      var ctx = new Ctx();
-      var osc = ctx.createOscillator();
-      var gain = ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.value = 740;
-      gain.gain.value = 0.04;
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.28);
-      osc.stop(ctx.currentTime + 0.3);
-      window.setTimeout(function () { try { ctx.close(); } catch (e) {} }, 450);
+      unlockAdminAudio();
+      var ctx = adminAudioCtx || new Ctx();
+      adminAudioCtx = ctx;
+      if (ctx.state === "suspended") ctx.resume();
+      function tone(freq, start, dur) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        gain.gain.value = 0.16;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + start);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + start + dur);
+        osc.stop(ctx.currentTime + start + dur + 0.02);
+      }
+      tone(740, 0, 0.12);
+      tone(988, 0.14, 0.2);
     } catch (e) {}
+  }
+
+  function customerMessageStamp() {
+    var parts = [];
+    loadSupportChats().forEach(function (c) {
+      (c.messages || []).forEach(function (m) {
+        if (!m || (m.from !== "customer" && m.from !== "user")) return;
+        parts.push(String(c.id) + ":" + String(m.at || m.date || m.text || ""));
+      });
+    });
+    return parts.join("|");
+  }
+
+  function maybeAlertNewCustomerMessage() {
+    var stamp = customerMessageStamp();
+    if (!customerSoundReady) {
+      lastCustomerStamp = stamp;
+      customerSoundReady = true;
+      return;
+    }
+    if (stamp !== lastCustomerStamp && stamp.length > lastCustomerStamp.length) {
+      playAdminNotifySound();
+    }
+    lastCustomerStamp = stamp;
   }
 
   async function refreshSupportChatsFromApi() {
@@ -1184,9 +1227,7 @@
       );
     }
     updateAdminChatFabBadge(total);
-    if (!options.silent && total > lastChatUnreadTotal) {
-      playAdminNotifySound();
-    }
+    maybeAlertNewCustomerMessage();
     lastChatUnreadTotal = total;
     if (!options.skipViewRefresh && state.view === "support") {
       renderView();
@@ -1229,6 +1270,9 @@
   window.AdminApp.stopPolling = stopPolling;
 
   function bind() {
+    document.addEventListener("pointerdown", function () {
+      unlockAdminAudio();
+    }, { once: false });
     document.addEventListener("click", function (event) {
       var nav = event.target.closest("[data-nav]");
       if (nav) {
