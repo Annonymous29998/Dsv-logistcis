@@ -520,8 +520,13 @@ async function handlePublicSupport(req, res, id) {
       return sendJson(res, 200, { ok: true, chat });
     }
     const text = String(payload.text || "").trim();
-    if (!text) return sendJson(res, 400, { ok: false, error: "Message required" });
+    const imageRaw = String(payload.image || "").trim();
     const from = payload.from === "bot" ? "bot" : payload.from === "system" ? "system" : "customer";
+    const image = from === "customer" && imageRaw.indexOf("data:image/") === 0 ? imageRaw : "";
+    if (image && image.length > 900000) {
+      return sendJson(res, 400, { ok: false, error: "Image is too large." });
+    }
+    if (!text && !image) return sendJson(res, 400, { ok: false, error: "Message required" });
 
     const geo = {
       ip: payload.ip || clientIp(req) || "",
@@ -540,7 +545,7 @@ async function handlePublicSupport(req, res, id) {
 
     const chat = await appendMessage(
       id,
-      { from, text, at: Date.now() },
+      { from, text, image: image || null, at: Date.now() },
       {
         name: payload.name,
         awaitingAgent: from === "customer" ? payload.awaitingAgent !== false : false,
@@ -554,7 +559,7 @@ async function handlePublicSupport(req, res, id) {
         ip: (chat && chat.ip) || geo.ip,
         city: (chat && chat.city) || geo.city,
         country: (chat && chat.country) || geo.country,
-        message: text
+        message: text || "📷 Photo"
       });
     }
 

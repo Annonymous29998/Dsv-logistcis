@@ -933,10 +933,53 @@
         }
         .dsv-support-chat__footer {
             display: flex;
+            flex-direction: column;
             gap: 0.55rem;
             padding: 0.75rem 0.85rem 0.95rem;
             border-top: 1px solid #e8edf2;
             background: #fff;
+        }
+        .dsv-support-chat__compose {
+            display: flex;
+            gap: 0.55rem;
+            align-items: center;
+        }
+        .dsv-support-chat__attach {
+            width: 2.75rem;
+            height: 2.75rem;
+            border: 1px solid #d7dde3;
+            border-radius: 0.75rem;
+            background: #f8fafc;
+            color: #002664;
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .dsv-support-chat__attach svg { width: 1.15rem; height: 1.15rem; }
+        .dsv-support-chat__attach-preview {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+        }
+        .dsv-support-chat__attach-preview[hidden] { display: none !important; }
+        .dsv-support-chat__attach-preview img {
+            width: 3rem;
+            height: 3rem;
+            object-fit: cover;
+            border-radius: 0.55rem;
+            border: 1px solid #d7dde3;
+        }
+        .dsv-support-chat__attach-clear {
+            border: 0;
+            background: transparent;
+            color: #0a34a1;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .dsv-support-chat__input,
+        .dsv-support-chat__name {
+            font-size: 16px !important;
         }
         .dsv-support-chat__input {
             flex: 1;
@@ -944,7 +987,7 @@
             border-radius: 0.75rem;
             padding: 0.75rem 0.9rem;
             font: inherit;
-            font-size: 16px; /* prevents iOS input zoom */
+            font-size: 16px !important;
             min-width: 0;
         }
         .dsv-support-chat__send {
@@ -3009,10 +3052,20 @@ Standard terms and conditions
                 </div>
             </div>
             <form class="dsv-support-chat__footer" id="dsv-chat-form">
-                <input class="dsv-support-chat__input" id="dsv-chat-input" type="text" placeholder="Type a message..." autocomplete="off">
-                <button type="submit" class="dsv-support-chat__send" aria-label="Send message">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>
-                </button>
+                <div class="dsv-support-chat__attach-preview" id="dsv-chat-attach-preview" hidden>
+                    <img id="dsv-chat-attach-thumb" alt="Image to send">
+                    <button type="button" class="dsv-support-chat__attach-clear" id="dsv-chat-attach-clear">Remove</button>
+                </div>
+                <div class="dsv-support-chat__compose">
+                    <label class="dsv-support-chat__attach" title="Upload image" aria-label="Upload image">
+                        <input type="file" id="dsv-chat-attach" accept="image/*" hidden>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+                    </label>
+                    <input class="dsv-support-chat__input" id="dsv-chat-input" type="text" inputmode="text" placeholder="Type a message..." autocomplete="off">
+                    <button type="submit" class="dsv-support-chat__send" aria-label="Send message">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+                    </button>
+                </div>
             </form>
         </div>
     </dialog>
@@ -3149,7 +3202,7 @@ Standard terms and conditions
             });
         })();
     </script>
-    <script src="/resource/js/support-widget.js?v=20261209chat1"></script>
+    <script src="/resource/js/support-widget.js?v=20261209photo1"></script>
     <script>
         (function () {
             var root = document.querySelector(".js-hero-rotator");

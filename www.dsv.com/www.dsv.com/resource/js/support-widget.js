@@ -24,6 +24,11 @@
   var newChatBtn = document.getElementById("dsv-chat-new");
   var form = document.getElementById("dsv-chat-form");
   var input = document.getElementById("dsv-chat-input");
+  var attachInput = document.getElementById("dsv-chat-attach");
+  var attachPreview = document.getElementById("dsv-chat-attach-preview");
+  var attachThumb = document.getElementById("dsv-chat-attach-thumb");
+  var attachClear = document.getElementById("dsv-chat-attach-clear");
+  var pendingImage = "";
   var nameInput = document.getElementById("dsv-chat-name");
   var chips = document.getElementById("dsv-chat-chips");
   var body = dialog.querySelector(".dsv-support-chat__body");
@@ -203,6 +208,80 @@
     unreadBadge.classList.add("is-on");
     unreadBadge.setAttribute("aria-hidden", "false");
     if (fab) fab.setAttribute("aria-label", "Open DSV Support chat, " + n + " unread message" + (n === 1 ? "" : "s"));
+  }
+
+  function lockChatViewport(on) {
+    var meta = document.querySelector('meta[name="viewport"]');
+    if (!meta) return;
+    if (!meta.getAttribute("data-base-viewport")) {
+      meta.setAttribute(
+        "data-base-viewport",
+        meta.getAttribute("content") || "width=device-width, initial-scale=1, viewport-fit=cover"
+      );
+    }
+    meta.setAttribute(
+      "content",
+      on
+        ? "width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"
+        : meta.getAttribute("data-base-viewport")
+    );
+  }
+
+  function bindNoZoom(el) {
+    if (!el || el.getAttribute("data-nozoom") === "1") return;
+    el.setAttribute("data-nozoom", "1");
+    el.style.fontSize = "16px";
+    el.addEventListener("touchstart", function () { lockChatViewport(true); }, { passive: true });
+    el.addEventListener("focus", function () { lockChatViewport(true); });
+    el.addEventListener("blur", function () {
+      window.setTimeout(function () {
+        var active = document.activeElement;
+        if (active && (active.id === "dsv-chat-input" || active.id === "dsv-chat-name")) return;
+        lockChatViewport(false);
+      }, 80);
+    });
+  }
+
+  function clearPendingImage() {
+    pendingImage = "";
+    if (attachPreview) attachPreview.hidden = true;
+    if (attachThumb) attachThumb.removeAttribute("src");
+    if (attachInput) attachInput.value = "";
+  }
+
+  function compressChatImage(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file || String(file.type || "").indexOf("image/") !== 0) {
+        reject(new Error("Choose an image file."));
+        return;
+      }
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error("Could not read image.")); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var maxSide = 960;
+          var scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+          var w = Math.max(1, Math.round(img.width * scale));
+          var h = Math.max(1, Math.round(img.height * scale));
+          var canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          var ctx2d = canvas.getContext("2d");
+          ctx2d.drawImage(img, 0, 0, w, h);
+          var dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+          if (dataUrl.length > 700000) dataUrl = canvas.toDataURL("image/jpeg", 0.58);
+          if (dataUrl.length > 900000) {
+            reject(new Error("Image is still too large."));
+            return;
+          }
+          resolve(dataUrl);
+        };
+        img.onerror = function () { reject(new Error("Invalid image file.")); };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
   }
 
   function unlockNotifyAudio() {
@@ -549,7 +628,9 @@
     else if (options === true) options = { faq: true };
 
     var cleaned = (text || "").trim();
-    if (!cleaned) return;
+    var image = options.image && String(options.image).indexOf("data:image/") === 0 ? options.image : "";
+    if (!cleaned && !image) return;
+    if (image) options.faq = false;
     if (activeThread && activeThread.status === "ended") {
       setEndedUi(true);
       return;
@@ -562,6 +643,7 @@
         action: "message",
         from: "customer",
         text: cleaned,
+        image: image || undefined,
         name: visitorName(),
         awaitingAgent: !options.faq
       },
@@ -652,14 +734,40 @@
     });
   }
 
+  if (attachInput) {
+    attachInput.addEventListener("change", function () {
+      var file = attachInput.files && attachInput.files[0];
+      if (!file) return;
+      compressChatImage(file).then(function (dataUrl) {
+        pendingImage = dataUrl;
+        if (attachThumb) attachThumb.src = dataUrl;
+        if (attachPreview) attachPreview.hidden = false;
+      }).catch(function (err) {
+        clearPendingImage();
+        showChatStatus((err && err.message) || "Could not attach that image.");
+      });
+    });
+  }
+  if (attachClear) {
+    attachClear.addEventListener("click", function () {
+      clearPendingImage();
+    });
+  }
+
   if (form) {
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       var value = input ? input.value : "";
+      var image = pendingImage || "";
+      if (!String(value || "").trim() && !image) return;
       if (input) input.value = "";
-      ask(value, { faq: false });
+      clearPendingImage();
+      ask(value, { faq: false, autoReply: false, image: image });
     });
   }
+
+  bindNoZoom(input);
+  bindNoZoom(nameInput);
 
   if (nameInput) {
     nameInput.addEventListener("change", function () {

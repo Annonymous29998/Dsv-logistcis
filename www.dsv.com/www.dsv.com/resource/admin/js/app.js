@@ -1269,7 +1269,37 @@
   window.AdminApp.setSupportChats = setSupportChats;
   window.AdminApp.stopPolling = stopPolling;
 
+  function lockAdminChatViewport(on) {
+    var meta = document.querySelector('meta[name="viewport"]');
+    if (!meta) return;
+    if (!meta.getAttribute("data-base-viewport")) {
+      meta.setAttribute(
+        "data-base-viewport",
+        meta.getAttribute("content") || "width=device-width, initial-scale=1, viewport-fit=cover"
+      );
+    }
+    meta.setAttribute(
+      "content",
+      on
+        ? "width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"
+        : meta.getAttribute("data-base-viewport")
+    );
+  }
+
+  function bindAdminChatNoZoom() {
+    var input = document.getElementById("chat-drawer-input");
+    if (!input || input.getAttribute("data-nozoom") === "1") return;
+    input.setAttribute("data-nozoom", "1");
+    input.style.fontSize = "16px";
+    input.addEventListener("touchstart", function () { lockAdminChatViewport(true); }, { passive: true });
+    input.addEventListener("focus", function () { lockAdminChatViewport(true); });
+    input.addEventListener("blur", function () {
+      window.setTimeout(function () { lockAdminChatViewport(false); }, 80);
+    });
+  }
+
   function bind() {
+    bindAdminChatNoZoom();
     document.addEventListener("pointerdown", function () {
       unlockAdminAudio();
     }, { once: false });

@@ -1002,7 +1002,7 @@ button.note { font: inherit; color: inherit; width: 100%; cursor: pointer; }
 .chat-compose input[type="text"],
 .chat-compose #chat-drawer-input {
   flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: .7rem .8rem;
-  font-size: 16px; /* prevent iOS Safari zoom on focus */
+  font-size: 16px !important;
 }
 .chat-compose button[type="submit"] {
   border: 0; border-radius: 12px; padding: 0 .9rem; background: var(--blue); color: #fff;
