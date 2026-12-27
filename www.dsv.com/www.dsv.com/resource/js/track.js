@@ -632,6 +632,7 @@
       if (v == null || v === "") return false;
       return Number.isFinite(Number(v));
     }
+    if (data && data.showRoute === false) return false;
     return !!(data && ok(data.fromLat) && ok(data.fromLon) && ok(data.toLat) && ok(data.toLon));
   }
 
